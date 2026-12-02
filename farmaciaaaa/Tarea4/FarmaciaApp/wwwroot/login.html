@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Farmacia Salud+ | Login</title>
+  <link rel="stylesheet" href="/estilos.css">
+</head>
+<body class="login-bg">
+  <div class="login-card" id="card">
+    <div class="login-top">
+      <div class="cruz">✚</div>
+      <h1>Farmacia Salud+</h1>
+      <p>Control de medicamentos</p>
+    </div>
+    <div class="login-body">
+      <input id="usuario" placeholder="Usuario" maxlength="255" autocomplete="off">
+      <div class="fila-clave">
+        <input id="clave" type="password" placeholder="Contraseña">
+        <button id="btnVer" type="button" title="Mostrar u ocultar contraseña">👁</button>
+      </div>
+      <button id="btnLogin">Entrar</button>
+      <p id="msg"></p>
+      <small>Usuario: admin · Contraseña: Admin123*</small>
+    </div>
+  </div>
+  <script>
+    const el = i => document.getElementById(i);
+    el('btnVer').onclick = () => { el('clave').type = el('clave').type === 'password' ? 'text' : 'password'; };
+    ['usuario', 'clave'].forEach(i => el(i).addEventListener('keydown', e => { if (e.key === 'Enter') el('btnLogin').click(); }));
+    el('btnLogin').onclick = async () => {
+      const r = await fetch('/api/login', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({usuario: el('usuario').value, clave: el('clave').value})
+      });
+      if (r.ok) { el('msg').className = 'ok'; el('msg').textContent = 'Bienvenido'; location = '/'; }
+      else {
+        el('msg').className = 'error'; el('msg').textContent = await r.text();
+        const c = el('card'); c.classList.remove('sacudir'); void c.offsetWidth; c.classList.add('sacudir');
+      }
+    };
+  </script>
+</body></html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Farmacia Salud+ | Medicamentos</title>
+  <link rel="stylesheet" href="/estilos.css">
+</head>
+<body>
+  <header>
+    <h1><span class="cruz">✚</span> Farmacia Salud+</h1>
+    <button id="btnLogout">Cerrar sesión</button>
+  </header>
+  <main>
+    <section class="stats">
+      <div class="stat"><span>💊 Medicamentos</span><b id="stTotal">0</b></div>
+      <div class="stat"><span>📦 Unidades en stock</span><b id="stUnidades">0</b></div>
+      <div class="stat alerta"><span>⚠️ Stock bajo (10 o menos)</span><b id="stBajo">0</b></div>
+    </section>
+
+    <section class="card" id="formCard">
+      <h2 id="formTitulo">Agregar medicamento</h2>
+      <input type="hidden" id="id">
+      <div class="form-fila">
+        <input id="nombre" placeholder="Nombre del medicamento">
+        <input id="precio" type="number" step="0.01" placeholder="Precio (RD$)">
+        <input id="cantidad" type="number" placeholder="Cantidad en stock">
+        <button id="btnGuardar">Guardar</button>
+        <button id="btnCancelar" style="display:none">Cancelar</button>
+      </div>
+      <p id="msg"></p>
+    </section>
+
+    <section class="card">
+      <div class="buscar-fila">
+        <h2 style="margin:0">Inventario</h2>
+        <input id="buscar" placeholder="🔍 Buscar medicamento...">
+      </div>
+      <table>
+        <thead><tr><th>Nombre</th><th>Precio (RD$)</th><th>Cantidad</th><th>Acciones</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <p class="leyenda">🟢 Stock normal &nbsp; 🔴 Stock bajo (10 o menos)</p>
+    </section>
+  </main>
+
+  <script>
+    let lista = [];
+    const el = i => document.getElementById(i);
+    const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    function aviso(texto, ok) {
+      const m = el('msg');
+      m.className = ok ? 'ok' : 'error';
+      m.style.animation = 'none'; void m.offsetWidth; m.style.animation = '';
+      m.textContent = texto;
+    }
+
+    function render() {
+      const q = el('buscar').value.trim().toLowerCase();
+      const f = lista.filter(p => p.nombre.toLowerCase().includes(q));
+      el('tbody').innerHTML = f.length
+        ? f.map(p => `<tr><td>${esc(p.nombre)}</td><td>${p.precio.toFixed(2)}</td>
+            <td><span class="badge ${p.cantidad <= 10 ? 'bajo' : 'ok'}">${p.cantidad}</span></td>
+            <td><button class="btn-editar" onclick="editar(${p.id})">✏️ Editar</button>
+                <button class="btn-eliminar" onclick="eliminar(${p.id})">🗑️ Eliminar</button></td></tr>`).join('')
+        : `<tr class="vacio"><td colspan="4">No hay medicamentos para mostrar</td></tr>`;
+      el('stTotal').textContent = lista.length;
+      el('stUnidades').textContent = lista.reduce((a, p) => a + p.cantidad, 0);
+      el('stBajo').textContent = lista.filter(p => p.cantidad <= 10).length;
+    }
+
+    async function cargar() {
+      const r = await fetch('/api/medicamentos');
+      if (r.status === 401) { location = '/login.html'; return; }
+      lista = await r.json();
+      render();
+    }
+
+    function limpiar() {
+      el('id').value = el('nombre').value = el('precio').value = el('cantidad').value = '';
+      el('btnCancelar').style.display = 'none';
+      el('formTitulo').textContent = 'Agregar medicamento';
+      el('formCard').classList.remove('editando');
+    }
+
+    function editar(i) {
+      const p = lista.find(x => x.id === i);
+      el('id').value = p.id; el('nombre').value = p.nombre; el('precio').value = p.precio; el('cantidad').value = p.cantidad;
+      el('btnCancelar').style.display = '';
+      el('formTitulo').textContent = 'Editando: ' + p.nombre;
+      el('formCard').classList.add('editando');
+      el('formCard').scrollIntoView({behavior: 'smooth', block: 'center'});
+    }
+
+    async function eliminar(i) {
+      if (!confirm('¿Eliminar este medicamento?')) return;
+      const r = await fetch('/api/medicamentos/' + i, {method: 'DELETE'});
+      if (r.ok) aviso('Eliminado correctamente', true); else aviso(await r.text(), false);
+      cargar();
+    }
+
+    el('btnGuardar').onclick = async () => {
+      const editando = el('id').value !== '';
+      const r = await fetch('/api/medicamentos' + (editando ? '/' + el('id').value : ''), {
+        method: editando ? 'PUT' : 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({nombre: el('nombre').value, precio: parseFloat(el('precio').value) || 0, cantidad: parseInt(el('cantidad').value) || 0})
+      });
+      if (r.ok) { limpiar(); aviso('Guardado correctamente', true); cargar(); }
+      else aviso(await r.text(), false);
+    };
+
+    el('btnCancelar').onclick = () => { limpiar(); aviso('Edición cancelada', true); };
+    el('buscar').oninput = render;
+    el('btnLogout').onclick = async () => { await fetch('/api/logout', {method: 'POST'}); location = '/login.html'; };
+    cargar();
+  </script>
+</body></html>
